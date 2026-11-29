@@ -1,9 +1,9 @@
 ﻿
 using AhmadShop.BLL;
-using AhmadShop.BLL.Common;
-using AhmadShop.BLL.Settings;
+using AhmadShop.PL.Extensions;
 using AhmadShop.DAL.DTO.Requests;
 using Microsoft.AspNetCore.Mvc;
+using AhmadShop.BLL.Settings;
 
 namespace AhmadShop.PL.Controllers
 {
@@ -24,7 +24,7 @@ namespace AhmadShop.PL.Controllers
             var result = await _authService.RegisterAsync(request);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -35,7 +35,7 @@ namespace AhmadShop.PL.Controllers
             var result = await _authService.LoginAsync(request);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -46,26 +46,12 @@ namespace AhmadShop.PL.Controllers
             var result = await _authService.ConfirmEmailAsync(userId, token);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(new
             {
                 Message = "Email confirmed successfully. You can now login."
             });
-        }
-
-        // Handle Errors
-        private IActionResult GetErrorResponse<T>(Result<T> result)
-        {
-            return result.ErrorType switch
-            {
-                ErrorType.Validation => BadRequest(result.Errors),
-                ErrorType.UnAuthorized => Unauthorized(result.Errors),
-                ErrorType.Forbidden => StatusCode(403, result.Errors),
-                ErrorType.NotFound => NotFound(result.Errors),
-                ErrorType.Conflict => Conflict(result.Errors),
-                _ => BadRequest(result.Errors)
-            };
         }
     }
 }

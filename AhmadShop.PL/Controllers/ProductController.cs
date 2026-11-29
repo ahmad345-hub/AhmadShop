@@ -1,6 +1,6 @@
 ﻿
 using AhmadShop.BLL;
-using AhmadShop.BLL.Common;
+using AhmadShop.PL.Extensions;
 using AhmadShop.DAL.DTO.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +27,7 @@ namespace AhmadShop.PL.Controllers
             var result = await _productService.CreateAsync(request, cancellationToken);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -38,7 +38,7 @@ namespace AhmadShop.PL.Controllers
             var result = await _productService.GetAllAsync(cancellationToken);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -49,7 +49,7 @@ namespace AhmadShop.PL.Controllers
             var result = await _productService.GetByIdAsync(id);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -66,7 +66,7 @@ namespace AhmadShop.PL.Controllers
                 cancellationToken);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return Ok(result.Data);
         }
@@ -77,23 +77,9 @@ namespace AhmadShop.PL.Controllers
             var result = await _productService.DeleteAsync(id);
 
             if (!result.IsSuccess)
-                return GetErrorResponse(result);
+                return result.ToErrorResponse();
 
             return NoContent();
-        }
-
-        // Handle Errors
-        private IActionResult GetErrorResponse<T>(Result<T> result)
-        {
-            return result.ErrorType switch
-            {
-                ErrorType.Validation => BadRequest(result.Errors),
-                ErrorType.UnAuthorized => Unauthorized(result.Errors),
-                ErrorType.Forbidden => StatusCode(403, result.Errors),
-                ErrorType.NotFound => NotFound(result.Errors),
-                ErrorType.Conflict => Conflict(result.Errors),
-                _ => BadRequest(result.Errors)
-            };
         }
     }
 }
