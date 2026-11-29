@@ -1,5 +1,6 @@
 ﻿
 using AhmadShop.BLL;
+using AhmadShop.BLL.Common;
 using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.DTO.Requests;
 using Microsoft.AspNetCore.Mvc;
@@ -20,68 +21,51 @@ namespace AhmadShop.PL.Controllers
         [HttpPost("Register")]
         public async Task<IActionResult> Register(RegisterRequest request)
         {
-            try
-            {
-                var result = await _authService.RegisterAsync(request);
+            var result = await _authService.RegisterAsync(request);
 
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new
-                {
-                    Message = ex.Message
-                });
-            }
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
+
+            return Ok(result.Data);
         }
 
         [HttpPost("Login")]
         public async Task<IActionResult> Login(LoginRequest request)
         {
-            try
-            {
-                var result = await _authService.LoginAsync(request);
+            var result = await _authService.LoginAsync(request);
 
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new
-                {
-                    Message = ex.Message
-                });
-            }
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
+
+            return Ok(result.Data);
         }
-
-
 
         [HttpGet("ConfirmEmail")]
         public async Task<IActionResult> ConfirmEmail(string userId, string token)
         {
-            try
-            {
-                var result = await _authService.ConfirmEmailAsync(userId, token);
+            var result = await _authService.ConfirmEmailAsync(userId, token);
 
-                if (!result)
-                {
-                    return BadRequest(new
-                    {
-                        Message = "Email confirmation failed. Invalid user or token."
-                    });
-                }
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
-                return Ok(new
-                {
-                    Message = "Email confirmed successfully. You can now login."
-                });
-            }
-            catch (Exception ex)
+            return Ok(new
             {
-                return BadRequest(new
-                {
-                    Message = ex.Message
-                });
-            }
+                Message = "Email confirmed successfully. You can now login."
+            });
+        }
+
+        // Handle Errors
+        private IActionResult GetErrorResponse<T>(Result<T> result)
+        {
+            return result.ErrorType switch
+            {
+                ErrorType.Validation => BadRequest(result.Errors),
+                ErrorType.UnAuthorized => Unauthorized(result.Errors),
+                ErrorType.Forbidden => StatusCode(403, result.Errors),
+                ErrorType.NotFound => NotFound(result.Errors),
+                ErrorType.Conflict => Conflict(result.Errors),
+                _ => BadRequest(result.Errors)
+            };
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿
+﻿using AhmadShop.BLL.Common;
 using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.DTO.Response;
 
@@ -6,23 +6,23 @@ namespace AhmadShop.BLL
 {
     public interface ICategoryService
     {
-        Task<bool> CreateAsync(
+        Task<Result<object>> CreateAsync(
             CategoryRequest request,
             CancellationToken cancellationToken = default);
 
-        Task<List<CategoryResponse>> GetAllAsync(
+        Task<Result<List<CategoryResponse>>> GetAllAsync(
             CancellationToken cancellationToken = default);
 
-        Task<CategoryResponse?> GetByIdAsync(
+        Task<Result<CategoryResponse>> GetByIdAsync(
             int id,
             CancellationToken cancellationToken = default);
 
-        Task<bool> UpdateAsync(
+        Task<Result<object>> UpdateAsync(
             int id,
             CategoryRequest request,
             CancellationToken cancellationToken = default);
 
-        Task<bool> DeleteAsync(
+        Task<Result<object>> DeleteAsync(
             int id,
             CancellationToken cancellationToken = default);
     }

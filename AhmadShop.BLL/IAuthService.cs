@@ -1,4 +1,5 @@
-﻿using AhmadShop.BLL.Settings;
+﻿using AhmadShop.BLL.Common;
+using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.DTO.Response;
 
@@ -6,9 +7,10 @@ namespace AhmadShop.BLL
 {
     public interface IAuthService
     {
-        Task<RegisterResponse> RegisterAsync(RegisterRequest request);
+        Task<Result<RegisterResponse>> RegisterAsync(RegisterRequest request);
 
-        Task<LoginResponse> LoginAsync(LoginRequest request);
-        Task<bool> ConfirmEmailAsync(string userId, string token);
+        Task<Result<LoginResponse>> LoginAsync(LoginRequest request);
+
+        Task<Result<bool>> ConfirmEmailAsync(string userId, string token);
     }
 }

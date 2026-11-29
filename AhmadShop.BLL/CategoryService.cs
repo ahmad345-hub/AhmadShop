@@ -1,7 +1,7 @@
 ﻿
+using AhmadShop.BLL.Common;
 using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.DTO.Requests;
-using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.Model;
 using AhmadShop.DAL.Repositires;
 using Mapster;
@@ -20,12 +20,15 @@ namespace AhmadShop.BLL
         }
 
         // Create
-        public async Task<bool> CreateAsync(
+        public async Task<Result<object>> CreateAsync(
             CategoryRequest request,
             CancellationToken cancellationToken = default)
         {
             if (!AreTranslationValid(request.Translations))
-                return false;
+            {
+                return Result<object>.Validation(
+                    ["Invalid translations."]);
+            }
 
             var englishTranslation = request.Translations
                 .First(t => t.Language.Equals(
@@ -36,14 +39,20 @@ namespace AhmadShop.BLL
                 request.Name?.Trim(),
                 englishTranslation.Name.Trim(),
                 StringComparison.Ordinal))
-                return false;
+            {
+                return Result<object>.Validation(
+                    ["Category name must match the English translation."]);
+            }
 
             var exists = await _repo.GetOneAsync(
                 filter: c => c.Name == englishTranslation.Name.Trim(),
                 cancellationToken: cancellationToken);
 
             if (exists is not null)
-                return false;
+            {
+                return Result<object>.Conflict(
+                    ["Category already exists."]);
+            }
 
             var category = new Category
             {
@@ -61,11 +70,11 @@ namespace AhmadShop.BLL
 
             await _repo.CreateAsync(category, cancellationToken);
 
-            return true;
+            return Result<object>.Success(null!);
         }
 
         // Get All
-        public async Task<List<CategoryResponseDto>> GetAllAsync(
+        public async Task<Result<List<CategoryResponseDto>>> GetAllAsync(
             CancellationToken cancellationToken = default)
         {
             var categories = await _repo.GetAsync(
@@ -75,11 +84,12 @@ namespace AhmadShop.BLL
                 },
                 cancellationToken: cancellationToken);
 
-            return categories.Adapt<List<CategoryResponseDto>>();
+            return Result<List<CategoryResponseDto>>.Success(
+                categories.Adapt<List<CategoryResponseDto>>());
         }
 
         // Get By Id
-        public async Task<CategoryResponseDto?> GetByIdAsync(
+        public async Task<Result<CategoryResponseDto>> GetByIdAsync(
             int id,
             CancellationToken cancellationToken = default)
         {
@@ -91,17 +101,27 @@ namespace AhmadShop.BLL
                 },
                 cancellationToken: cancellationToken);
 
-            return category?.Adapt<CategoryResponseDto>();
+            if (category is null)
+            {
+                return Result<CategoryResponseDto>.NotFound(
+                    ["Category not found."]);
+            }
+
+            return Result<CategoryResponseDto>.Success(
+                category.Adapt<CategoryResponseDto>());
         }
 
         // Update
-        public async Task<bool> UpdateAsync(
+        public async Task<Result<object>> UpdateAsync(
             int id,
             CategoryRequest request,
             CancellationToken cancellationToken = default)
         {
             if (!AreTranslationValid(request.Translations))
-                return false;
+            {
+                return Result<object>.Validation(
+                    ["Invalid translations."]);
+            }
 
             var englishTranslation = request.Translations
                 .First(t => t.Language.Equals(
@@ -112,7 +132,10 @@ namespace AhmadShop.BLL
                 request.Name?.Trim(),
                 englishTranslation.Name.Trim(),
                 StringComparison.Ordinal))
-                return false;
+            {
+                return Result<object>.Validation(
+                    ["Category name must match the English translation."]);
+            }
 
             var category = await _repo.GetOneAsync(
                 filter: c => c.Id == id,
@@ -124,7 +147,10 @@ namespace AhmadShop.BLL
                 cancellationToken: cancellationToken);
 
             if (category is null)
-                return false;
+            {
+                return Result<object>.NotFound(
+                    ["Category not found."]);
+            }
 
             var exists = await _repo.GetOneAsync(
                 filter: c =>
@@ -133,7 +159,10 @@ namespace AhmadShop.BLL
                 cancellationToken: cancellationToken);
 
             if (exists is not null)
-                return false;
+            {
+                return Result<object>.Conflict(
+                    ["Another category with this name already exists."]);
+            }
 
             category.Name = englishTranslation.Name.Trim();
             category.Status = request.Status;
@@ -175,11 +204,11 @@ namespace AhmadShop.BLL
 
             await _repo.UpdateAsync(category, cancellationToken);
 
-            return true;
+            return Result<object>.Success(null!);
         }
 
         // Delete
-        public async Task<bool> DeleteAsync(
+        public async Task<Result<object>> DeleteAsync(
             int id,
             CancellationToken cancellationToken = default)
         {
@@ -188,11 +217,14 @@ namespace AhmadShop.BLL
                 cancellationToken);
 
             if (category is null)
-                return false;
+            {
+                return Result<object>.NotFound(
+                    ["Category not found."]);
+            }
 
             await _repo.RemoveAsync(category, cancellationToken);
 
-            return true;
+            return Result<object>.Success(null!);
         }
 
         // Validate Translations

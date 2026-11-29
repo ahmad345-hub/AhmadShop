@@ -1,5 +1,6 @@
 ﻿
 using AhmadShop.BLL;
+using AhmadShop.BLL.Common;
 using AhmadShop.DAL.DTO.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,10 +24,12 @@ namespace AhmadShop.PL.Controllers
         public async Task<IActionResult> GetAll(
             CancellationToken cancellationToken)
         {
-            var categories =
-                await _service.GetAllAsync(cancellationToken);
+            var result = await _service.GetAllAsync(cancellationToken);
 
-            return Ok(categories);
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
+
+            return Ok(result.Data);
         }
 
         // GET: api/Categories/5
@@ -35,13 +38,12 @@ namespace AhmadShop.PL.Controllers
             int id,
             CancellationToken cancellationToken)
         {
-            var category =
-                await _service.GetByIdAsync(id, cancellationToken);
+            var result = await _service.GetByIdAsync(id, cancellationToken);
 
-            if (category == null)
-                return NotFound(new { message = "Category not found." });
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
-            return Ok(category);
+            return Ok(result.Data);
         }
 
         // POST: api/Categories
@@ -50,16 +52,10 @@ namespace AhmadShop.PL.Controllers
             [FromBody] CategoryRequest request,
             CancellationToken cancellationToken)
         {
-            var result =
-                await _service.CreateAsync(request, cancellationToken);
+            var result = await _service.CreateAsync(request, cancellationToken);
 
-            if (!result)
-            {
-                return Conflict(new
-                {
-                    message = "A category with this name already exists."
-                });
-            }
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
             return Ok(new
             {
@@ -74,16 +70,10 @@ namespace AhmadShop.PL.Controllers
             [FromBody] CategoryRequest request,
             CancellationToken cancellationToken)
         {
-            var result =
-                await _service.UpdateAsync(id, request, cancellationToken);
+            var result = await _service.UpdateAsync(id, request, cancellationToken);
 
-            if (!result)
-            {
-                return NotFound(new
-                {
-                    message = "Category not found or name already exists."
-                });
-            }
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
             return Ok(new
             {
@@ -97,16 +87,29 @@ namespace AhmadShop.PL.Controllers
             int id,
             CancellationToken cancellationToken)
         {
-            var result =
-                await _service.DeleteAsync(id, cancellationToken);
+            var result = await _service.DeleteAsync(id, cancellationToken);
 
-            if (!result)
-                return NotFound(new { message = "Category not found." });
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
             return Ok(new
             {
                 message = "Category deleted successfully."
             });
+        }
+
+        // Handle Errors
+        private IActionResult GetErrorResponse<T>(Result<T> result)
+        {
+            return result.ErrorType switch
+            {
+                ErrorType.Validation => BadRequest(result.Errors),
+                ErrorType.UnAuthorized => Unauthorized(result.Errors),
+                ErrorType.Forbidden => StatusCode(403, result.Errors),
+                ErrorType.NotFound => NotFound(result.Errors),
+                ErrorType.Conflict => Conflict(result.Errors),
+                _ => BadRequest(result.Errors)
+            };
         }
     }
 }

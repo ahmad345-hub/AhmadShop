@@ -1,4 +1,6 @@
-﻿using AhmadShop.BLL;
+﻿
+using AhmadShop.BLL;
+using AhmadShop.BLL.Common;
 using AhmadShop.DAL.DTO.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,26 +24,34 @@ namespace AhmadShop.PL.Controllers
             [FromForm] ProductRequest request,
             CancellationToken cancellationToken)
         {
-            var product = await _productService.CreateAsync(request, cancellationToken);
-            return Ok(product);
+            var result = await _productService.CreateAsync(request, cancellationToken);
+
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
+
+            return Ok(result.Data);
         }
 
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
-            var products = await _productService.GetAllAsync(cancellationToken);
-            return Ok(products);
+            var result = await _productService.GetAllAsync(cancellationToken);
+
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
+
+            return Ok(result.Data);
         }
 
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
-            var product = await _productService.GetByIdAsync(id);
+            var result = await _productService.GetByIdAsync(id);
 
-            if (product is null)
-                return NotFound();
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
-            return Ok(product);
+            return Ok(result.Data);
         }
 
         [HttpPut("{id:int}")]
@@ -50,23 +60,40 @@ namespace AhmadShop.PL.Controllers
             [FromForm] ProductRequest request,
             CancellationToken cancellationToken)
         {
-            var product = await _productService.UpdateAsync(id, request, cancellationToken);
+            var result = await _productService.UpdateAsync(
+                id,
+                request,
+                cancellationToken);
 
-            if (product is null)
-                return NotFound();
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
-            return Ok(product);
+            return Ok(result.Data);
         }
 
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var deleted = await _productService.DeleteAsync(id);
+            var result = await _productService.DeleteAsync(id);
 
-            if (!deleted)
-                return NotFound();
+            if (!result.IsSuccess)
+                return GetErrorResponse(result);
 
             return NoContent();
+        }
+
+        // Handle Errors
+        private IActionResult GetErrorResponse<T>(Result<T> result)
+        {
+            return result.ErrorType switch
+            {
+                ErrorType.Validation => BadRequest(result.Errors),
+                ErrorType.UnAuthorized => Unauthorized(result.Errors),
+                ErrorType.Forbidden => StatusCode(403, result.Errors),
+                ErrorType.NotFound => NotFound(result.Errors),
+                ErrorType.Conflict => Conflict(result.Errors),
+                _ => BadRequest(result.Errors)
+            };
         }
     }
 }

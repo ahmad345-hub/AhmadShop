@@ -1,4 +1,5 @@
 ﻿
+using AhmadShop.BLL.Common;
 using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.Model;
@@ -22,7 +23,7 @@ namespace AhmadShop.BLL
         }
 
         // Create Product
-        public async Task<ProductResponse> CreateAsync(
+        public async Task<Result<ProductResponse>> CreateAsync(
             ProductRequest request,
             CancellationToken cancellationToken = default)
         {
@@ -62,11 +63,12 @@ namespace AhmadShop.BLL
                 cancellationToken
             );
 
-            return product.Adapt<ProductResponse>();
+            return Result<ProductResponse>.Success(
+                product.Adapt<ProductResponse>());
         }
 
         // Get All Products
-        public async Task<List<ProductResponse>> GetAllAsync(
+        public async Task<Result<List<ProductResponse>>> GetAllAsync(
             CancellationToken cancellationToken = default)
         {
             var products = await _productRepository.GetAsync(
@@ -77,11 +79,12 @@ namespace AhmadShop.BLL
                 cancellationToken: cancellationToken
             );
 
-            return products.Adapt<List<ProductResponse>>();
+            return Result<List<ProductResponse>>.Success(
+                products.Adapt<List<ProductResponse>>());
         }
 
         // Get Product By Id
-        public async Task<ProductResponse?> GetByIdAsync(int id)
+        public async Task<Result<ProductResponse>> GetByIdAsync(int id)
         {
             var product = await _productRepository.GetOneAsync(
                 p => p.Id == id,
@@ -91,11 +94,18 @@ namespace AhmadShop.BLL
                 }
             );
 
-            return product?.Adapt<ProductResponse>();
+            if (product is null)
+            {
+                return Result<ProductResponse>.NotFound(
+                    ["Product not found."]);
+            }
+
+            return Result<ProductResponse>.Success(
+                product.Adapt<ProductResponse>());
         }
 
         // Update Product
-        public async Task<ProductResponse?> UpdateAsync(
+        public async Task<Result<ProductResponse>> UpdateAsync(
             int id,
             ProductRequest request,
             CancellationToken cancellationToken = default)
@@ -111,7 +121,10 @@ namespace AhmadShop.BLL
             );
 
             if (product is null)
-                return null;
+            {
+                return Result<ProductResponse>.NotFound(
+                    ["Product not found."]);
+            }
 
             // Update only provided properties
             if (request.Price.HasValue)
@@ -166,11 +179,12 @@ namespace AhmadShop.BLL
                 cancellationToken
             );
 
-            return product.Adapt<ProductResponse>();
+            return Result<ProductResponse>.Success(
+                product.Adapt<ProductResponse>());
         }
 
         // Delete Product
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<Result<object>> DeleteAsync(int id)
         {
             var product = await _productRepository.GetOneAsync(
                 p => p.Id == id,
@@ -178,14 +192,17 @@ namespace AhmadShop.BLL
             );
 
             if (product is null)
-                return false;
+            {
+                return Result<object>.NotFound(
+                    ["Product not found."]);
+            }
 
             if (!string.IsNullOrWhiteSpace(product.MainImag))
                 _fileService.Delete(product.MainImag);
 
             await _productRepository.RemoveAsync(product);
 
-            return true;
+            return Result<object>.Success(null!);
         }
     }
 }

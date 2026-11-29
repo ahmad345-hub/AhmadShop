@@ -1,4 +1,5 @@
-﻿using AhmadShop.BLL.Settings;
+﻿using AhmadShop.BLL.Common;
+using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.Model;
@@ -30,25 +31,28 @@ namespace AhmadShop.BLL
             _configuration = configuration;
         }
 
-        public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
+        public async Task<Result<RegisterResponse>> RegisterAsync(RegisterRequest request)
         {
             if (request.Password != request.ConfirmPassword)
             {
-                throw new Exception("Password and Confirm Password do not match.");
+                return Result<RegisterResponse>.Validation(
+                    ["Password and Confirm Password do not match."]);
             }
 
             var existingEmail = await _userManager.FindByEmailAsync(request.Email);
 
             if (existingEmail != null)
             {
-                throw new Exception("Email already exists.");
+                return Result<RegisterResponse>.Conflict(
+                    ["Email already exists."]);
             }
 
             var existingUserName = await _userManager.FindByNameAsync(request.UserName);
 
             if (existingUserName != null)
             {
-                throw new Exception("Username already exists.");
+                return Result<RegisterResponse>.Conflict(
+                    ["Username already exists."]);
             }
 
             var user = new ApplicationUser
@@ -63,8 +67,8 @@ namespace AhmadShop.BLL
 
             if (!result.Succeeded)
             {
-                throw new Exception(string.Join(", ",
-                    result.Errors.Select(e => e.Description)));
+                return Result<RegisterResponse>.Validation(
+                    result.Errors.Select(e => e.Description).ToList());
             }
 
             var roleResult = await _userManager.AddToRoleAsync(user, "User");
@@ -73,8 +77,8 @@ namespace AhmadShop.BLL
             {
                 await _userManager.DeleteAsync(user);
 
-                throw new Exception(string.Join(", ",
-                    roleResult.Errors.Select(e => e.Description)));
+                return Result<RegisterResponse>.Validation(
+                    roleResult.Errors.Select(e => e.Description).ToList());
             }
 
             // Generate Email Confirmation Token
@@ -98,7 +102,7 @@ namespace AhmadShop.BLL
                 "Confirm Your Email - AhmadShop",
                 emailBody);
 
-            return new RegisterResponse
+            var response = new RegisterResponse
             {
                 Id = user.Id,
                 FullName = user.FullName,
@@ -106,29 +110,38 @@ namespace AhmadShop.BLL
                 UserName = user.UserName,
                 PhoneNumber = user.PhoneNumber
             };
+
+            return Result<RegisterResponse>.Success(response);
         }
 
-        public async Task<bool> ConfirmEmailAsync(string userId, string token)
+        public async Task<Result<bool>> ConfirmEmailAsync(string userId, string token)
         {
             var user = await _userManager.FindByIdAsync(userId);
 
             if (user == null)
             {
-                return false;
+                return Result<bool>.NotFound(["User not found."]);
             }
 
             var result = await _userManager.ConfirmEmailAsync(user, token);
 
-            return result.Succeeded;
+            if (!result.Succeeded)
+            {
+                return Result<bool>.Validation(
+                    result.Errors.Select(e => e.Description).ToList());
+            }
+
+            return Result<bool>.Success(true);
         }
 
-        public async Task<LoginResponse> LoginAsync(LoginRequest request)
+        public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request)
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
 
             if (user == null)
             {
-                throw new Exception("Invalid email or password.");
+                return Result<LoginResponse>.UAuthorized(
+                    ["Invalid email or password."]);
             }
 
             var result = await _signInManager.CheckPasswordSignInAsync(
@@ -138,22 +151,25 @@ namespace AhmadShop.BLL
 
             if (result.IsLockedOut)
             {
-                throw new Exception("Your account is locked. Please try again later.");
+                return Result<LoginResponse>.Forbidden(
+                    ["Your account is locked. Please try again later."]);
             }
 
             if (result.IsNotAllowed)
             {
-                throw new Exception("Email is not confirmed.");
+                return Result<LoginResponse>.UAuthorized(
+                    ["Email is not confirmed."]);
             }
 
             if (!result.Succeeded)
             {
-                throw new Exception("Invalid email or password.");
+                return Result<LoginResponse>.UAuthorized(
+                    ["Invalid email or password."]);
             }
 
             var token = await _tokenService.GenerateToken(user);
 
-            return new LoginResponse
+            var response = new LoginResponse
             {
                 Id = user.Id,
                 FullName = user.FullName,
@@ -161,6 +177,8 @@ namespace AhmadShop.BLL
                 UserName = user.UserName!,
                 Token = token
             };
+
+            return Result<LoginResponse>.Success(response);
         }
     }
 }

@@ -1,16 +1,12 @@
 
-using AhmadShop.BLL;
+using AhmadShop.BLL.Extensions;
 using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.Data;
+using AhmadShop.DAL.Extensions;
 using AhmadShop.DAL.Model;
-using AhmadShop.DAL.Repositires;
+using AhmadShop.PL.Extensions;
 using AhmadShop.PL.Utils;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Localization;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 
 namespace AhmadShop.PL
 {
@@ -24,46 +20,17 @@ namespace AhmadShop.PL
             builder.Services.AddControllers();
             builder.Services.AddOpenApi();
 
+            // Data Access
+            builder.Services.AddDataAccess(builder.Configuration);
+
+            // Business Logic
+            builder.Services.AddBusinessLogic();
+
             // Localization
-            builder.Services.Configure<RequestLocalizationOptions>(options =>
-            {
-                options.SetDefaultCulture(SupportedLanguage.Default);
+            builder.Services.AddLocalizationConfiguration();
 
-                options.AddSupportedCultures(SupportedLanguage.Languages);
-                options.AddSupportedUICultures(SupportedLanguage.Languages);
-
-                options.RequestCultureProviders = new List<IRequestCultureProvider>
-                {
-                    new AcceptLanguageHeaderRequestCultureProvider()
-                };
-            });
-
-            // Database
-            builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("DeafultConnection")));
-
-            // Repositories
-            builder.Services.AddScoped<IGenericRepositry<Category>,
-                GenericRepository<Category>>();
-
-            builder.Services.AddScoped<IGenericRepositry<Brand>,
-                GenericRepository<Brand>>();
-
-            builder.Services.AddScoped<IGenericRepositry<Product>,
-                GenericRepository<Product>>();
-
-            // Services
-            builder.Services.AddScoped<ICategoryService, CategoryService>();
-            builder.Services.AddScoped<IProductService, ProductService>();
-            builder.Services.AddScoped<IFileService, FileService>();
-            builder.Services.AddScoped<IEmailService, EmailService>();
+            // Http Context Accessor
             builder.Services.AddHttpContextAccessor();
-            // Token Service
-            builder.Services.AddScoped<ITokenService, TokenService>();
-
-            // Auth Service
-            builder.Services.AddScoped<IAuthService, AuthService>();
 
             // Identity
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -85,77 +52,11 @@ namespace AhmadShop.PL
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
 
-            // JWT Authentication
-            var jwtSettings = builder.Configuration.GetSection("Jwt");
-            var secretKey = jwtSettings["SecretKey"];
+            // Authentication & Authorization
+            builder.Services.AddAuthenticationServices(builder.Configuration);
 
-            // Check JWT configuration (without printing the secret)
-            Console.WriteLine(
-                $"JWT Secret exists: {!string.IsNullOrEmpty(secretKey)}");
-
-            Console.WriteLine($"JWT Issuer: {jwtSettings["Issuer"]}");
-            Console.WriteLine($"JWT Audience: {jwtSettings["Audience"]}");
-            Console.WriteLine($"JWT Duration: {jwtSettings["DurationInMinutes"]}");
-
-            if (string.IsNullOrEmpty(secretKey))
-            {
-                throw new Exception("JWT SecretKey is missing from configuration.");
-            }
-
-            builder.Services.AddAuthentication(options =>
-            {
-                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
-
-                options.DefaultAuthenticateScheme =
-                    JwtBearerDefaults.AuthenticationScheme;
-
-                options.DefaultChallengeScheme =
-                    JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-
-                    ValidIssuer = jwtSettings["Issuer"],
-                    ValidAudience = jwtSettings["Audience"],
-
-                    IssuerSigningKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(secretKey)),
-
-                    ClockSkew = TimeSpan.Zero
-                };
-
-                // JWT Error Diagnostics
-                options.Events = new JwtBearerEvents
-                {
-                    OnAuthenticationFailed = context =>
-                    {
-                        Console.WriteLine(
-                            $"JWT Error: {context.Exception.Message}");
-
-                        return Task.CompletedTask;
-                    },
-
-                    OnChallenge = context =>
-                    {
-                        Console.WriteLine(
-                            $"JWT Challenge: {context.Error} - {context.ErrorDescription}");
-
-                        return Task.CompletedTask;
-                    }
-                };
-            });
-
-            // Authorization
-            builder.Services.AddAuthorization();
-
-            // Seed Data
-            builder.Services.AddScoped<ISeedData, RoleSeedData>();
+            // Seeding
+            builder.Services.AddSeeding();
 
             // Mapster
             MapsterConfig.RegisterMappings();
@@ -163,15 +64,7 @@ namespace AhmadShop.PL
             var app = builder.Build();
 
             // Run Seed Data
-            using (var scope = app.Services.CreateScope())
-            {
-                var seeders = scope.ServiceProvider.GetServices<ISeedData>();
-
-                foreach (var seeder in seeders)
-                {
-                    await seeder.DataSeed();
-                }
-            }
+            await app.UseSeeding();
 
             // Configure HTTP pipeline
             app.UseRequestLocalization();
