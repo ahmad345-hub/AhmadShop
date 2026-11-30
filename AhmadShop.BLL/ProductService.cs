@@ -5,6 +5,7 @@ using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.Model;
 using AhmadShop.DAL.Repositires;
 using Mapster;
+using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 
 namespace AhmadShop.BLL
@@ -13,13 +14,16 @@ namespace AhmadShop.BLL
     {
         private readonly IGenericRepositry<Product> _productRepository;
         private readonly IFileService _fileService;
+        private readonly ILogger<ProductService> _logger;
 
         public ProductService(
             IGenericRepositry<Product> productRepository,
-            IFileService fileService)
+            IFileService fileService,
+            ILogger<ProductService> logger)
         {
             _productRepository = productRepository;
             _fileService = fileService;
+            _logger = logger;
         }
 
         // Create Product
@@ -63,6 +67,10 @@ namespace AhmadShop.BLL
                 cancellationToken
             );
 
+            _logger.LogInformation(
+                "Product created successfully with ID {ProductId}.",
+                product.Id);
+
             return Result<ProductResponse>.Success(
                 product.Adapt<ProductResponse>());
         }
@@ -78,6 +86,10 @@ namespace AhmadShop.BLL
                 },
                 cancellationToken: cancellationToken
             );
+
+            _logger.LogInformation(
+                "Retrieved {ProductCount} products.",
+                products.Count);
 
             return Result<List<ProductResponse>>.Success(
                 products.Adapt<List<ProductResponse>>());
@@ -96,6 +108,10 @@ namespace AhmadShop.BLL
 
             if (product is null)
             {
+                _logger.LogWarning(
+                    "Product with ID {ProductId} was not found.",
+                    id);
+
                 return Result<ProductResponse>.NotFound(
                     ["Product not found."]);
             }
@@ -122,6 +138,10 @@ namespace AhmadShop.BLL
 
             if (product is null)
             {
+                _logger.LogWarning(
+                    "Product update failed: Product with ID {ProductId} was not found.",
+                    id);
+
                 return Result<ProductResponse>.NotFound(
                     ["Product not found."]);
             }
@@ -179,6 +199,10 @@ namespace AhmadShop.BLL
                 cancellationToken
             );
 
+            _logger.LogInformation(
+                "Product with ID {ProductId} updated successfully.",
+                id);
+
             return Result<ProductResponse>.Success(
                 product.Adapt<ProductResponse>());
         }
@@ -193,6 +217,10 @@ namespace AhmadShop.BLL
 
             if (product is null)
             {
+                _logger.LogWarning(
+                    "Product deletion failed: Product with ID {ProductId} was not found.",
+                    id);
+
                 return Result<object>.NotFound(
                     ["Product not found."]);
             }
@@ -201,6 +229,10 @@ namespace AhmadShop.BLL
                 _fileService.Delete(product.MainImag);
 
             await _productRepository.RemoveAsync(product);
+
+            _logger.LogInformation(
+                "Product with ID {ProductId} deleted successfully.",
+                id);
 
             return Result<object>.Success(null!);
         }

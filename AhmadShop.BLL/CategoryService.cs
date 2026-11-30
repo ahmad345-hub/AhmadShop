@@ -5,6 +5,7 @@ using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.Model;
 using AhmadShop.DAL.Repositires;
 using Mapster;
+using Microsoft.Extensions.Logging;
 
 using CategoryResponseDto = AhmadShop.DAL.DTO.Response.CategoryResponse;
 
@@ -13,10 +14,14 @@ namespace AhmadShop.BLL
     public class CategoryService : ICategoryService
     {
         private readonly IGenericRepositry<Category> _repo;
+        private readonly ILogger<CategoryService> _logger;
 
-        public CategoryService(IGenericRepositry<Category> repo)
+        public CategoryService(
+            IGenericRepositry<Category> repo,
+            ILogger<CategoryService> logger)
         {
             _repo = repo;
+            _logger = logger;
         }
 
         // Create
@@ -26,6 +31,8 @@ namespace AhmadShop.BLL
         {
             if (!AreTranslationValid(request.Translations))
             {
+                _logger.LogWarning("Category creation failed: Invalid translations.");
+
                 return Result<object>.Validation(
                     ["Invalid translations."]);
             }
@@ -40,6 +47,9 @@ namespace AhmadShop.BLL
                 englishTranslation.Name.Trim(),
                 StringComparison.Ordinal))
             {
+                _logger.LogWarning(
+                    "Category creation failed: Category name does not match English translation.");
+
                 return Result<object>.Validation(
                     ["Category name must match the English translation."]);
             }
@@ -50,6 +60,9 @@ namespace AhmadShop.BLL
 
             if (exists is not null)
             {
+                _logger.LogWarning(
+                    "Category creation failed: Category already exists.");
+
                 return Result<object>.Conflict(
                     ["Category already exists."]);
             }
@@ -70,6 +83,10 @@ namespace AhmadShop.BLL
 
             await _repo.CreateAsync(category, cancellationToken);
 
+            _logger.LogInformation(
+                "Category created successfully with ID {CategoryId}.",
+                category.Id);
+
             return Result<object>.Success(null!);
         }
 
@@ -83,6 +100,10 @@ namespace AhmadShop.BLL
                     c => c.Translations
                 },
                 cancellationToken: cancellationToken);
+
+            _logger.LogInformation(
+                "Retrieved {CategoryCount} categories.",
+                categories.Count);
 
             return Result<List<CategoryResponseDto>>.Success(
                 categories.Adapt<List<CategoryResponseDto>>());
@@ -103,6 +124,10 @@ namespace AhmadShop.BLL
 
             if (category is null)
             {
+                _logger.LogWarning(
+                    "Category with ID {CategoryId} was not found.",
+                    id);
+
                 return Result<CategoryResponseDto>.NotFound(
                     ["Category not found."]);
             }
@@ -119,6 +144,10 @@ namespace AhmadShop.BLL
         {
             if (!AreTranslationValid(request.Translations))
             {
+                _logger.LogWarning(
+                    "Category update failed for ID {CategoryId}: Invalid translations.",
+                    id);
+
                 return Result<object>.Validation(
                     ["Invalid translations."]);
             }
@@ -133,6 +162,10 @@ namespace AhmadShop.BLL
                 englishTranslation.Name.Trim(),
                 StringComparison.Ordinal))
             {
+                _logger.LogWarning(
+                    "Category update failed for ID {CategoryId}: Category name does not match English translation.",
+                    id);
+
                 return Result<object>.Validation(
                     ["Category name must match the English translation."]);
             }
@@ -148,6 +181,10 @@ namespace AhmadShop.BLL
 
             if (category is null)
             {
+                _logger.LogWarning(
+                    "Category update failed: Category with ID {CategoryId} was not found.",
+                    id);
+
                 return Result<object>.NotFound(
                     ["Category not found."]);
             }
@@ -160,6 +197,10 @@ namespace AhmadShop.BLL
 
             if (exists is not null)
             {
+                _logger.LogWarning(
+                    "Category update failed for ID {CategoryId}: Another category with the same name already exists.",
+                    id);
+
                 return Result<object>.Conflict(
                     ["Another category with this name already exists."]);
             }
@@ -204,6 +245,10 @@ namespace AhmadShop.BLL
 
             await _repo.UpdateAsync(category, cancellationToken);
 
+            _logger.LogInformation(
+                "Category with ID {CategoryId} updated successfully.",
+                id);
+
             return Result<object>.Success(null!);
         }
 
@@ -218,11 +263,19 @@ namespace AhmadShop.BLL
 
             if (category is null)
             {
+                _logger.LogWarning(
+                    "Category deletion failed: Category with ID {CategoryId} was not found.",
+                    id);
+
                 return Result<object>.NotFound(
                     ["Category not found."]);
             }
 
             await _repo.RemoveAsync(category, cancellationToken);
+
+            _logger.LogInformation(
+                "Category with ID {CategoryId} deleted successfully.",
+                id);
 
             return Result<object>.Success(null!);
         }

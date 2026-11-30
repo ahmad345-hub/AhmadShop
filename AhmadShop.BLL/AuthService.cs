@@ -1,10 +1,12 @@
-﻿using AhmadShop.BLL.Common;
+﻿
+using AhmadShop.BLL.Common;
 using AhmadShop.BLL.Settings;
 using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.DTO.Requests;
 using AhmadShop.DAL.Model;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using System.Net;
 
 namespace AhmadShop.BLL
@@ -16,25 +18,30 @@ namespace AhmadShop.BLL
         private readonly ITokenService _tokenService;
         private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<AuthService> _logger;
 
         public AuthService(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             ITokenService tokenService,
             IEmailService emailService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ILogger<AuthService> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _tokenService = tokenService;
             _emailService = emailService;
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<Result<RegisterResponse>> RegisterAsync(RegisterRequest request)
         {
             if (request.Password != request.ConfirmPassword)
             {
+                _logger.LogWarning("Registration failed: Passwords do not match.");
+
                 return Result<RegisterResponse>.Validation(
                     ["Password and Confirm Password do not match."]);
             }
@@ -43,6 +50,8 @@ namespace AhmadShop.BLL
 
             if (existingEmail != null)
             {
+                _logger.LogWarning("Registration failed: Email already exists.");
+
                 return Result<RegisterResponse>.Conflict(
                     ["Email already exists."]);
             }
@@ -51,6 +60,8 @@ namespace AhmadShop.BLL
 
             if (existingUserName != null)
             {
+                _logger.LogWarning("Registration failed: Username already exists.");
+
                 return Result<RegisterResponse>.Conflict(
                     ["Username already exists."]);
             }
@@ -67,6 +78,8 @@ namespace AhmadShop.BLL
 
             if (!result.Succeeded)
             {
+                _logger.LogWarning("User registration failed.");
+
                 return Result<RegisterResponse>.Validation(
                     result.Errors.Select(e => e.Description).ToList());
             }
@@ -76,6 +89,10 @@ namespace AhmadShop.BLL
             if (!roleResult.Succeeded)
             {
                 await _userManager.DeleteAsync(user);
+
+                _logger.LogError(
+                    "Failed to assign User role to newly registered user {UserId}.",
+                    user.Id);
 
                 return Result<RegisterResponse>.Validation(
                     roleResult.Errors.Select(e => e.Description).ToList());
@@ -111,6 +128,10 @@ namespace AhmadShop.BLL
                 PhoneNumber = user.PhoneNumber
             };
 
+            _logger.LogInformation(
+                "User registered successfully with ID {UserId}.",
+                user.Id);
+
             return Result<RegisterResponse>.Success(response);
         }
 
@@ -120,6 +141,10 @@ namespace AhmadShop.BLL
 
             if (user == null)
             {
+                _logger.LogWarning(
+                    "Email confirmation failed: User {UserId} not found.",
+                    userId);
+
                 return Result<bool>.NotFound(["User not found."]);
             }
 
@@ -127,9 +152,17 @@ namespace AhmadShop.BLL
 
             if (!result.Succeeded)
             {
+                _logger.LogWarning(
+                    "Email confirmation failed for user {UserId}.",
+                    userId);
+
                 return Result<bool>.Validation(
                     result.Errors.Select(e => e.Description).ToList());
             }
+
+            _logger.LogInformation(
+                "Email confirmed successfully for user {UserId}.",
+                userId);
 
             return Result<bool>.Success(true);
         }
@@ -140,6 +173,8 @@ namespace AhmadShop.BLL
 
             if (user == null)
             {
+                _logger.LogWarning("Login failed: User was not found.");
+
                 return Result<LoginResponse>.UAuthorized(
                     ["Invalid email or password."]);
             }
@@ -151,18 +186,30 @@ namespace AhmadShop.BLL
 
             if (result.IsLockedOut)
             {
+                _logger.LogWarning(
+                    "Login failed: Account is locked for user {UserId}.",
+                    user.Id);
+
                 return Result<LoginResponse>.Forbidden(
                     ["Your account is locked. Please try again later."]);
             }
 
             if (result.IsNotAllowed)
             {
+                _logger.LogWarning(
+                    "Login failed: Email is not confirmed for user {UserId}.",
+                    user.Id);
+
                 return Result<LoginResponse>.UAuthorized(
                     ["Email is not confirmed."]);
             }
 
             if (!result.Succeeded)
             {
+                _logger.LogWarning(
+                    "Login failed: Invalid password for user {UserId}.",
+                    user.Id);
+
                 return Result<LoginResponse>.UAuthorized(
                     ["Invalid email or password."]);
             }
@@ -177,6 +224,10 @@ namespace AhmadShop.BLL
                 UserName = user.UserName!,
                 Token = token
             };
+
+            _logger.LogInformation(
+                "User logged in successfully with ID {UserId}.",
+                user.Id);
 
             return Result<LoginResponse>.Success(response);
         }

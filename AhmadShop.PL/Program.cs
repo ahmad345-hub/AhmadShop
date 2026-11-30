@@ -5,8 +5,10 @@ using AhmadShop.DAL.Data;
 using AhmadShop.DAL.Extensions;
 using AhmadShop.DAL.Model;
 using AhmadShop.PL.Extensions;
+using AhmadShop.PL.Handlers;
 using AhmadShop.PL.Utils;
 using Microsoft.AspNetCore.Identity;
+using Serilog;
 
 namespace AhmadShop.PL
 {
@@ -61,7 +63,15 @@ namespace AhmadShop.PL
             // Mapster
             MapsterConfig.RegisterMappings();
 
+            builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+            builder.Services.AddProblemDetails();
+            builder.Host.UseSerilog((context, configuration) =>
+    configuration.ReadFrom.Configuration(context.Configuration));
+
             var app = builder.Build();
+            app.UseSerilogRequestLogging();
+            app.UseExceptionHandler();
+
 
             // Run Seed Data
             await app.UseSeeding();
@@ -73,6 +83,8 @@ namespace AhmadShop.PL
             {
                 app.MapOpenApi();
             }
+
+
 
             app.UseHttpsRedirection();
 
