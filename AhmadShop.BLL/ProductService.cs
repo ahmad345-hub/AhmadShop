@@ -12,16 +12,16 @@ namespace AhmadShop.BLL
 {
     public class ProductService : IProductService
     {
-        private readonly IGenericRepositry<Product> _productRepository;
+        private readonly IUnitofwork _unitOfWork;
         private readonly IFileService _fileService;
         private readonly ILogger<ProductService> _logger;
 
         public ProductService(
-            IGenericRepositry<Product> productRepository,
+            IUnitofwork unitOfWork,
             IFileService fileService,
             ILogger<ProductService> logger)
         {
-            _productRepository = productRepository;
+            _unitOfWork = unitOfWork;
             _fileService = fileService;
             _logger = logger;
         }
@@ -62,10 +62,12 @@ namespace AhmadShop.BLL
                 }
             }
 
-            await _productRepository.CreateAsync(
+            await _unitOfWork.Products.CreateAsync(
                 product,
                 cancellationToken
             );
+
+            await _unitOfWork.SaveChangeAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Product created successfully with ID {ProductId}.",
@@ -79,7 +81,7 @@ namespace AhmadShop.BLL
         public async Task<Result<List<ProductResponse>>> GetAllAsync(
             CancellationToken cancellationToken = default)
         {
-            var products = await _productRepository.GetAsync(
+            var products = await _unitOfWork.Products.GetAsync(
                 includes: new List<Expression<Func<Product, object>>>
                 {
                     p => p.Translations
@@ -98,7 +100,7 @@ namespace AhmadShop.BLL
         // Get Product By Id
         public async Task<Result<ProductResponse>> GetByIdAsync(int id)
         {
-            var product = await _productRepository.GetOneAsync(
+            var product = await _unitOfWork.Products.GetOneAsync(
                 p => p.Id == id,
                 new List<Expression<Func<Product, object>>>
                 {
@@ -126,7 +128,7 @@ namespace AhmadShop.BLL
             ProductRequest request,
             CancellationToken cancellationToken = default)
         {
-            var product = await _productRepository.GetOneAsync(
+            var product = await _unitOfWork.Products.GetOneAsync(
                 p => p.Id == id,
                 new List<Expression<Func<Product, object>>>
                 {
@@ -194,10 +196,12 @@ namespace AhmadShop.BLL
                 }
             }
 
-            await _productRepository.UpdateAsync(
+            await _unitOfWork.Products.UpdateAsync(
                 product,
                 cancellationToken
             );
+
+            await _unitOfWork.SaveChangeAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Product with ID {ProductId} updated successfully.",
@@ -210,7 +214,7 @@ namespace AhmadShop.BLL
         // Delete Product
         public async Task<Result<object>> DeleteAsync(int id)
         {
-            var product = await _productRepository.GetOneAsync(
+            var product = await _unitOfWork.Products.GetOneAsync(
                 p => p.Id == id,
                 tracked: true
             );
@@ -228,7 +232,9 @@ namespace AhmadShop.BLL
             if (!string.IsNullOrWhiteSpace(product.MainImag))
                 _fileService.Delete(product.MainImag);
 
-            await _productRepository.RemoveAsync(product);
+            await _unitOfWork.Products.RemoveAsync(product);
+
+            await _unitOfWork.SaveChangeAsync();
 
             _logger.LogInformation(
                 "Product with ID {ProductId} deleted successfully.",

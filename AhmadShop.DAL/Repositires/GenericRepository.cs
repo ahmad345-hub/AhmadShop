@@ -20,26 +20,23 @@ namespace AhmadShop.DAL.Repositires
             CancellationToken cancellationToken = default)
         {
             await _context.Set<T>().AddAsync(entity, cancellationToken);
-            await _context.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task UpdateAsync(
+        public Task UpdateAsync(
             T entity,
             CancellationToken cancellationToken = default)
         {
             _context.Set<T>().Update(entity);
-            await _context.SaveChangesAsync(cancellationToken);
+            return Task.CompletedTask;
         }
 
-        public async Task RemoveAsync(
+        public Task RemoveAsync(
             T entity,
             CancellationToken cancellationToken = default)
         {
             _context.Set<T>().Remove(entity);
-            await _context.SaveChangesAsync(cancellationToken);
+            return Task.CompletedTask;
         }
-
-
 
         public async Task<List<T>> GetAsync(
             Expression<Func<T, bool>>? filter = null,
@@ -66,9 +63,6 @@ namespace AhmadShop.DAL.Repositires
             return await query.ToListAsync(cancellationToken);
         }
 
-
-
-
         public async Task<T?> GetOneAsync(
             Expression<Func<T, bool>>? filter = null,
             List<Expression<Func<T, object>>>? includes = null,
@@ -93,8 +87,6 @@ namespace AhmadShop.DAL.Repositires
 
             return await query.FirstOrDefaultAsync(cancellationToken);
         }
-
-
 
         public async Task<T?> FindAsync(
             int id,

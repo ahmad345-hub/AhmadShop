@@ -29,6 +29,8 @@ namespace AhmadShop.DAL.Extensions
             services.AddScoped<IGenericRepositry<Product>,
                 GenericRepository<Product>>();
 
+            services.AddScoped<IUnitofwork, UnitOfWork>();
+
             return services;
         }
     }

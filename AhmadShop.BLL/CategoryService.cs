@@ -13,14 +13,14 @@ namespace AhmadShop.BLL
 {
     public class CategoryService : ICategoryService
     {
-        private readonly IGenericRepositry<Category> _repo;
+        private readonly IUnitofwork _unitOfWork;
         private readonly ILogger<CategoryService> _logger;
 
         public CategoryService(
-            IGenericRepositry<Category> repo,
+            IUnitofwork unitOfWork,
             ILogger<CategoryService> logger)
         {
-            _repo = repo;
+            _unitOfWork = unitOfWork;
             _logger = logger;
         }
 
@@ -54,7 +54,7 @@ namespace AhmadShop.BLL
                     ["Category name must match the English translation."]);
             }
 
-            var exists = await _repo.GetOneAsync(
+            var exists = await _unitOfWork.Categories.GetOneAsync(
                 filter: c => c.Name == englishTranslation.Name.Trim(),
                 cancellationToken: cancellationToken);
 
@@ -81,7 +81,10 @@ namespace AhmadShop.BLL
                     .ToList()
             };
 
-            await _repo.CreateAsync(category, cancellationToken);
+            await _unitOfWork.Categories.CreateAsync(
+                category, cancellationToken);
+
+            await _unitOfWork.SaveChangeAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Category created successfully with ID {CategoryId}.",
@@ -94,7 +97,7 @@ namespace AhmadShop.BLL
         public async Task<Result<List<CategoryResponseDto>>> GetAllAsync(
             CancellationToken cancellationToken = default)
         {
-            var categories = await _repo.GetAsync(
+            var categories = await _unitOfWork.Categories.GetAsync(
                 includes: new()
                 {
                     c => c.Translations
@@ -114,7 +117,7 @@ namespace AhmadShop.BLL
             int id,
             CancellationToken cancellationToken = default)
         {
-            var category = await _repo.GetOneAsync(
+            var category = await _unitOfWork.Categories.GetOneAsync(
                 filter: c => c.Id == id,
                 includes: new()
                 {
@@ -170,7 +173,7 @@ namespace AhmadShop.BLL
                     ["Category name must match the English translation."]);
             }
 
-            var category = await _repo.GetOneAsync(
+            var category = await _unitOfWork.Categories.GetOneAsync(
                 filter: c => c.Id == id,
                 includes: new()
                 {
@@ -189,7 +192,7 @@ namespace AhmadShop.BLL
                     ["Category not found."]);
             }
 
-            var exists = await _repo.GetOneAsync(
+            var exists = await _unitOfWork.Categories.GetOneAsync(
                 filter: c =>
                     c.Id != id &&
                     c.Name == englishTranslation.Name.Trim(),
@@ -243,7 +246,10 @@ namespace AhmadShop.BLL
                 category.Translations.Remove(translation);
             }
 
-            await _repo.UpdateAsync(category, cancellationToken);
+            await _unitOfWork.Categories.UpdateAsync(
+                category, cancellationToken);
+
+            await _unitOfWork.SaveChangeAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Category with ID {CategoryId} updated successfully.",
@@ -257,7 +263,7 @@ namespace AhmadShop.BLL
             int id,
             CancellationToken cancellationToken = default)
         {
-            var category = await _repo.FindAsync(
+            var category = await _unitOfWork.Categories.FindAsync(
                 id,
                 cancellationToken);
 
@@ -271,7 +277,10 @@ namespace AhmadShop.BLL
                     ["Category not found."]);
             }
 
-            await _repo.RemoveAsync(category, cancellationToken);
+            await _unitOfWork.Categories.RemoveAsync(
+                category, cancellationToken);
+
+            await _unitOfWork.SaveChangeAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Category with ID {CategoryId} deleted successfully.",
