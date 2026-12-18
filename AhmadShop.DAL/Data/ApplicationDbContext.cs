@@ -30,6 +30,8 @@ namespace AhmadShop.DAL.Data
 
         public DbSet<ProductTranslation> ProductTranslations { get; set; }
 
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
