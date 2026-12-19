@@ -8,6 +8,7 @@ namespace AhmadShop.DAL.Repositires
     {
         IGenericRepositry<Category> Categories { get; }
         IGenericRepositry<Product> Products { get; }
+        IGenericRepositry<RefreshToken> RefreshTokens { get; }
 
         Task<int> SaveChangeAsync(CancellationToken cancellationToken = default);
     }

@@ -1,5 +1,4 @@
-﻿
-using AhmadShop.DAL.Data;
+﻿using AhmadShop.DAL.Data;
 using AhmadShop.DAL.Model;
 
 namespace AhmadShop.DAL.Repositires
@@ -10,6 +9,7 @@ namespace AhmadShop.DAL.Repositires
 
         private IGenericRepositry<Category>? _categories;
         private IGenericRepositry<Product>? _products;
+        private IGenericRepositry<RefreshToken>? _refreshTokens;
 
         public UnitOfWork(ApplicationDbContext context)
         {
@@ -39,6 +39,19 @@ namespace AhmadShop.DAL.Repositires
                 }
 
                 return _products;
+            }
+        }
+
+        public IGenericRepositry<RefreshToken> RefreshTokens
+        {
+            get
+            {
+                if (_refreshTokens is null)
+                {
+                    _refreshTokens = new GenericRepository<RefreshToken>(_context);
+                }
+
+                return _refreshTokens;
             }
         }
 

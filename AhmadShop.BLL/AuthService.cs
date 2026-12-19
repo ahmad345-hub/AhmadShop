@@ -1,9 +1,9 @@
-﻿
-using AhmadShop.BLL.Common;
+﻿using AhmadShop.BLL.Common;
 using AhmadShop.BLL.Settings;
-using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.DTO.Requests;
+using AhmadShop.DAL.DTO.Response;
 using AhmadShop.DAL.Model;
+using AhmadShop.DAL.Repositires;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -19,6 +19,7 @@ namespace AhmadShop.BLL
         private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
         private readonly ILogger<AuthService> _logger;
+        private readonly IUnitofwork _unitOfWork;
 
         public AuthService(
             UserManager<ApplicationUser> userManager,
@@ -26,7 +27,8 @@ namespace AhmadShop.BLL
             ITokenService tokenService,
             IEmailService emailService,
             IConfiguration configuration,
-            ILogger<AuthService> logger)
+            ILogger<AuthService> logger,
+            IUnitofwork unitOfWork)
         {
             _userManager = userManager;
             _signInManager = signInManager;
@@ -34,36 +36,31 @@ namespace AhmadShop.BLL
             _emailService = emailService;
             _configuration = configuration;
             _logger = logger;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<Result<RegisterResponse>> RegisterAsync(RegisterRequest request)
         {
             if (request.Password != request.ConfirmPassword)
             {
-                _logger.LogWarning("Registration failed: Passwords do not match.");
-
                 return Result<RegisterResponse>.Validation(
                     ["Password and Confirm Password do not match."]);
             }
 
             var existingEmail = await _userManager.FindByEmailAsync(request.Email);
 
-            if (existingEmail != null)
+            if (existingEmail is not null)
             {
-                _logger.LogWarning("Registration failed: Email already exists.");
-
                 return Result<RegisterResponse>.Conflict(
-                    ["Email already exists."]);
+                    ["Email is already registered."]);
             }
 
             var existingUserName = await _userManager.FindByNameAsync(request.UserName);
 
-            if (existingUserName != null)
+            if (existingUserName is not null)
             {
-                _logger.LogWarning("Registration failed: Username already exists.");
-
                 return Result<RegisterResponse>.Conflict(
-                    ["Username already exists."]);
+                    ["Username is already taken."]);
             }
 
             var user = new ApplicationUser
@@ -74,77 +71,44 @@ namespace AhmadShop.BLL
                 PhoneNumber = request.PhoneNumber
             };
 
-            var result = await _userManager.CreateAsync(user, request.Password);
+            var createResult = await _userManager.CreateAsync(user, request.Password);
 
-            if (!result.Succeeded)
+            if (!createResult.Succeeded)
             {
-                _logger.LogWarning("User registration failed.");
+                var errors = createResult.Errors
+                    .Select(e => e.Description)
+                    .ToList();
 
-                return Result<RegisterResponse>.Validation(
-                    result.Errors.Select(e => e.Description).ToList());
+                return Result<RegisterResponse>.Validation(errors);
             }
 
-            var roleResult = await _userManager.AddToRoleAsync(user, "User");
+            await _userManager.AddToRoleAsync(user, "User");
 
-            if (!roleResult.Succeeded)
-            {
-                await _userManager.DeleteAsync(user);
-
-                _logger.LogError(
-                    "Failed to assign User role to newly registered user {UserId}.",
-                    user.Id);
-
-                return Result<RegisterResponse>.Validation(
-                    roleResult.Errors.Select(e => e.Description).ToList());
-            }
-
-            // Generate Email Confirmation Token
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 
-            // Create Confirmation Link
             var appUrl = _configuration["AppUrl"];
 
             var confirmationLink =
                 $"{appUrl}/api/Auth/ConfirmEmail?userId={user.Id}&token={WebUtility.UrlEncode(token)}";
 
-            // Send Confirmation Email
-            var emailBody = $@"
-                <h2>Welcome to AhmadShop!</h2>
-                <p>Please confirm your email address by clicking the link below:</p>
-                <a href='{confirmationLink}'>Confirm Email</a>
-            ";
-
             await _emailService.SendEmailAsync(
                 user.Email!,
-                "Confirm Your Email - AhmadShop",
-                emailBody);
-
-            var response = new RegisterResponse
-            {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email,
-                UserName = user.UserName,
-                PhoneNumber = user.PhoneNumber
-            };
+                "Confirm Your Email",
+                $"Please confirm your email by clicking this link: {confirmationLink}");
 
             _logger.LogInformation(
                 "User registered successfully with ID {UserId}.",
                 user.Id);
 
-            return Result<RegisterResponse>.Success(response);
+            return Result<RegisterResponse>.Success(new RegisterResponse());
         }
 
         public async Task<Result<bool>> ConfirmEmailAsync(string userId, string token)
         {
             var user = await _userManager.FindByIdAsync(userId);
 
-            if (user == null)
+            if (user is null)
             {
-                _logger.LogWarning(
-                    "Email confirmation failed: User {UserId} not found.",
-                    userId);
-
                 return Result<bool>.NotFound(["User not found."]);
             }
 
@@ -152,12 +116,11 @@ namespace AhmadShop.BLL
 
             if (!result.Succeeded)
             {
-                _logger.LogWarning(
-                    "Email confirmation failed for user {UserId}.",
-                    userId);
+                var errors = result.Errors
+                    .Select(e => e.Description)
+                    .ToList();
 
-                return Result<bool>.Validation(
-                    result.Errors.Select(e => e.Description).ToList());
+                return Result<bool>.Validation(errors);
             }
 
             _logger.LogInformation(
@@ -167,69 +130,130 @@ namespace AhmadShop.BLL
             return Result<bool>.Success(true);
         }
 
-        public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request)
+        public async Task<Result<AuthTokens>> LoginAsync(LoginRequest request)
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
 
-            if (user == null)
+            if (user is null)
             {
-                _logger.LogWarning("Login failed: User was not found.");
-
-                return Result<LoginResponse>.UAuthorized(
+                return Result<AuthTokens>.UAuthorized(
                     ["Invalid email or password."]);
             }
 
-            var result = await _signInManager.CheckPasswordSignInAsync(
+            var signInResult = await _signInManager.PasswordSignInAsync(
                 user,
                 request.Password,
-                lockoutOnFailure: true);
+                false,
+                true);
 
-            if (result.IsLockedOut)
+            if (signInResult.IsLockedOut)
             {
-                _logger.LogWarning(
-                    "Login failed: Account is locked for user {UserId}.",
-                    user.Id);
-
-                return Result<LoginResponse>.Forbidden(
+                return Result<AuthTokens>.Forbidden(
                     ["Your account is locked. Please try again later."]);
             }
 
-            if (result.IsNotAllowed)
+            if (!signInResult.Succeeded)
             {
-                _logger.LogWarning(
-                    "Login failed: Email is not confirmed for user {UserId}.",
-                    user.Id);
-
-                return Result<LoginResponse>.UAuthorized(
-                    ["Email is not confirmed."]);
-            }
-
-            if (!result.Succeeded)
-            {
-                _logger.LogWarning(
-                    "Login failed: Invalid password for user {UserId}.",
-                    user.Id);
-
-                return Result<LoginResponse>.UAuthorized(
+                return Result<AuthTokens>.UAuthorized(
                     ["Invalid email or password."]);
             }
 
-            var token = await _tokenService.GenerateToken(user);
-
-            var response = new LoginResponse
+            if (!user.EmailConfirmed)
             {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email!,
-                UserName = user.UserName!,
-                Token = token
+                return Result<AuthTokens>.Forbidden(
+                    ["Please confirm your email before logging in."]);
+            }
+
+            var accessToken = await _tokenService.GenerateToken(user);
+
+            var refreshToken = _tokenService.GenerateRefreshToken();
+
+            var refreshTokenDuration = _configuration.GetValue<int>(
+                "Jwt:RefreshTokenDurationInDays");
+
+            var refreshTokenExpiresAt = DateTime.UtcNow.AddDays(
+                refreshTokenDuration);
+
+            var refreshTokenEntity = new RefreshToken
+            {
+                TokenHash = _tokenService.HashToken(refreshToken),
+                UserId = user.Id,
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = refreshTokenExpiresAt
             };
+
+            await _unitOfWork.RefreshTokens.CreateAsync(refreshTokenEntity);
+
+            await _unitOfWork.SaveChangeAsync();
 
             _logger.LogInformation(
                 "User logged in successfully with ID {UserId}.",
                 user.Id);
 
-            return Result<LoginResponse>.Success(response);
+            return Result<AuthTokens>.Success(new AuthTokens
+            {
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                RefreshTokenExpiresAt = refreshTokenExpiresAt
+            });
+        }
+
+        public async Task<Result<string>> RefreshAsync(string refreshToken)
+        {
+            var tokenHash = _tokenService.HashToken(refreshToken);
+
+            var storedToken = await _unitOfWork.RefreshTokens.GetOneAsync(
+                filter: t => t.TokenHash == tokenHash,
+                includes: [t => t.User]
+            );
+
+            if (storedToken is null || !storedToken.IsActive)
+            {
+                _logger.LogWarning(
+                    "Refresh failed: Invalid or expired refresh token.");
+
+                return Result<string>.UAuthorized(
+                    ["Invalid or expired refresh token."]);
+            }
+
+            var accessToken = await _tokenService.GenerateToken(
+                storedToken.User);
+
+            _logger.LogInformation(
+                "Access token refreshed successfully for user {UserId}.",
+                storedToken.UserId);
+
+            return Result<string>.Success(accessToken);
+        }
+
+        public async Task<Result<bool>> LogoutAsync(string refreshToken)
+        {
+            var tokenHash = _tokenService.HashToken(refreshToken);
+
+            var storedToken = await _unitOfWork.RefreshTokens.GetOneAsync(
+                filter: t => t.TokenHash == tokenHash
+            );
+
+            if (storedToken is null || !storedToken.IsActive)
+            {
+                _logger.LogWarning(
+                    "Logout failed: Invalid or inactive refresh token.");
+
+                return Result<bool>.UAuthorized(
+                    ["Invalid or expired refresh token."]);
+            }
+
+            storedToken.RevokedAt = DateTime.UtcNow;
+
+            await _unitOfWork.RefreshTokens.UpdateAsync(storedToken);
+
+            await _unitOfWork.SaveChangeAsync();
+
+            _logger.LogInformation(
+                "User logged out successfully with ID {UserId}.",
+                storedToken.UserId);
+
+            return Result<bool>.Success(true);
         }
     }
 }
