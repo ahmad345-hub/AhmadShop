@@ -1,9 +1,10 @@
 ﻿
 using AhmadShop.BLL.Settings;
+using AhmadShop.BLL.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-
+using AhmadShop.PL.Authorization;
 namespace AhmadShop.PL.Extensions
 {
     public static class AuthenticationRegistration
@@ -70,8 +71,21 @@ namespace AhmadShop.PL.Extensions
                 };
             });
 
-            // Authorization
-            services.AddAuthorization();
+            // Authorization Policies
+            services.AddAuthorization(options =>
+            {
+                options.AddPolicy(AppPolicies.SuperAdminOnly, policy =>
+                    policy.RequireRole(AppRoles.SuperAdmin));
+
+                options.AddPolicy(AppPolicies.AdminOrSuperAdmin, policy =>
+                    policy.RequireRole(AppRoles.Admin, AppRoles.SuperAdmin));
+
+                options.AddPolicy(AppPolicies.AllRoles, policy =>
+                    policy.RequireRole(
+                        AppRoles.SuperAdmin,
+                        AppRoles.Admin,
+                        AppRoles.User));
+            });
 
             return services;
         }

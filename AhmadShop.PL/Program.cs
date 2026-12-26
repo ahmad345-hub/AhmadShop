@@ -63,28 +63,26 @@ namespace AhmadShop.PL
             // Mapster
             MapsterConfig.RegisterMappings();
 
+            // Exception Handling
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddProblemDetails();
+
+            // Serilog
             builder.Host.UseSerilog((context, configuration) =>
-    configuration.ReadFrom.Configuration(context.Configuration));
+                configuration.ReadFrom.Configuration(context.Configuration));
 
             var app = builder.Build();
+
             app.UseSerilogRequestLogging();
             app.UseExceptionHandler();
 
-
-            // Run Seed Data
-            await app.UseSeeding();
-
-            // Configure HTTP pipeline
+            // Configure HTTP Pipeline
             app.UseRequestLocalization();
 
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
             }
-
-
 
             app.UseHttpsRedirection();
 
@@ -95,6 +93,35 @@ namespace AhmadShop.PL
             app.UseAuthorization();
 
             app.MapControllers();
+
+            // Run Seed Data
+            using (var scope = app.Services.CreateScope())
+            {
+                var logger = scope.ServiceProvider
+                    .GetRequiredService<ILogger<Program>>();
+
+                try
+                {
+                    var seeders = scope.ServiceProvider
+                        .GetServices<ISeedData>();
+
+                    foreach (var seeder in seeders)
+                    {
+                        await seeder.DataSeed();
+                    }
+
+                    logger.LogInformation(
+                        "Database seeding completed successfully.");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogCritical(
+                        ex,
+                        "Database seeding failed. Application will stop.");
+
+                    throw;
+                }
+            }
 
             await app.RunAsync();
         }

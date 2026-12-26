@@ -1,7 +1,8 @@
 ﻿
 using AhmadShop.BLL;
-using AhmadShop.PL.Extensions;
 using AhmadShop.DAL.DTO.Requests;
+using AhmadShop.PL.Authorization;
+using AhmadShop.PL.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,7 +10,7 @@ namespace AhmadShop.PL.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = AppPolicies.AdminOrSuperAdmin)]
     public class CategoriesController : ControllerBase
     {
         private readonly ICategoryService _service;

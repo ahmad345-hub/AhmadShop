@@ -1,5 +1,4 @@
-﻿
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 
 namespace AhmadShop.BLL.Extensions
 {
@@ -15,6 +14,7 @@ namespace AhmadShop.BLL.Extensions
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IUserManagmentService, UserManagmentService>();
 
             return services;
         }
